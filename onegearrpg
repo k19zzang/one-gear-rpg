@@ -1,0 +1,2138 @@
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>One Gear RPG : 장비 고정 키우기</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #090d16;
+      --bg-panel: #121928;
+      --bg-card: #182235;
+      --border-dim: #26334d;
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #05070c;
+      color: #e2e8f0;
+      font-family: 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+    .pixel-svg {
+      shape-rendering: crispEdges;
+      image-rendering: pixelated;
+      display: block;
+    }
+
+    /* Mobile-first 9:16 Game Frame */
+    #app-shell {
+      width: 100%;
+      max-width: 440px;
+      height: 100dvh;
+      margin: 0 auto;
+      background: var(--bg-deep);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.85);
+      border-left: 1px solid #1e293b;
+      border-right: 1px solid #1e293b;
+    }
+    @media (min-width: 500px) {
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at top, #131b2e 0%, #05070c 70%);
+      }
+      #app-shell {
+        height: min(94dvh, 840px);
+        border-radius: 24px;
+        border: 2px solid #26334d;
+      }
+    }
+
+    /* Animations */
+    @keyframes idleBounce {
+      0%, 100% { transform: translateY(0) scaleY(1); }
+      50% { transform: translateY(-4px) scaleY(1.03); }
+    }
+    @keyframes heroLunge {
+      0% { transform: translateX(0); }
+      40% { transform: translateX(26px) scale(1.06); }
+      100% { transform: translateX(0); }
+    }
+    @keyframes monsterLunge {
+      0% { transform: translateX(0); }
+      40% { transform: translateX(-26px) scale(1.06); }
+      100% { transform: translateX(0); }
+    }
+    @keyframes hitFlash {
+      0%, 100% { filter: brightness(1); transform: translateX(0); }
+      25% { filter: brightness(3.2) contrast(1.4); transform: translateX(4px); }
+      60% { filter: brightness(2); transform: translateX(-4px); }
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.9); }
+      20% { opacity: 1; transform: translate(-50%, -10px) scale(1.1); }
+      100% { opacity: 0; transform: translate(-50%, -44px) scale(0.95); }
+    }
+    @keyframes cardFlash {
+      0% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.9); border-color: #facc15; background-color: #243047; }
+      100% { box-shadow: 0 0 0 10px rgba(250, 204, 21, 0); }
+    }
+    @keyframes levelUpBurst {
+      0% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 1), inset 0 0 16px rgba(251, 191, 36, 0.7); border-color: #fde047; }
+      100% { box-shadow: 0 0 0 14px rgba(251, 191, 36, 0), inset 0 0 0 rgba(251, 191, 36, 0); }
+    }
+    @keyframes tensionPulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 6px rgba(249, 115, 22, 0.85); }
+      50% { opacity: 0.65; box-shadow: 0 0 2px rgba(249, 115, 22, 0.35); }
+    }
+    @keyframes questGold {
+      0% { background-color: rgba(250, 204, 21, 0.35); border-color: #fde047; }
+      100% { background-color: rgba(18, 25, 40, 0.9); border-color: #26334d; }
+    }
+    @keyframes bossGlow {
+      0%, 100% { box-shadow: 0 0 8px rgba(239, 68, 68, 0.55); }
+      50% { box-shadow: 0 0 18px rgba(249, 115, 22, 0.9); }
+    }
+
+    .anim-idle { animation: idleBounce 1.4s ease-in-out infinite; }
+    .anim-hero-lunge { animation: heroLunge 0.24s ease-out; }
+    .anim-monster-lunge { animation: monsterLunge 0.24s ease-out; }
+    .anim-hit { animation: hitFlash 0.22s ease-out; }
+    .anim-float { animation: floatUp 0.85s ease-out forwards; pointer-events: none; }
+    .anim-card-flash { animation: cardFlash 0.45s ease-out; }
+    .anim-level-burst { animation: levelUpBurst 0.7s ease-out; }
+    .anim-tension { animation: tensionPulse 0.9s ease-in-out infinite; }
+    .anim-quest-gold { animation: questGold 1.1s ease-out; }
+    .anim-boss-ready { animation: bossGlow 1.5s ease-in-out infinite; }
+
+    /* Custom subtle scrollbar */
+    .scroll-thin::-webkit-scrollbar { width: 4px; }
+    .scroll-thin::-webkit-scrollbar-track { background: transparent; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: #334155; border-radius: 99px; }
+
+    /* Tier borders */
+    .tier-0 { border-color: #334155; }
+    .tier-1 { border-color: #38bdf8; box-shadow: inset 0 0 8px rgba(56,189,248,0.12); }
+    .tier-2 { border-color: #a855f7; box-shadow: inset 0 0 10px rgba(168,85,247,0.18); }
+    .tier-3 { border-color: #f59e0b; box-shadow: inset 0 0 12px rgba(245,158,11,0.22); }
+    .tier-4 { border-color: #f43f5e; box-shadow: inset 0 0 14px rgba(244,63,94,0.28); }
+  </style>
+</head>
+<body>
+  <div id="app-shell">
+    <!-- TOP BAR -->
+    <header class="shrink-0 bg-[#101726] border-b border-slate-800 px-3 pt-2 pb-1.5 z-20">
+      <div class="flex items-center justify-between gap-1.5">
+        <div class="flex items-center gap-1 min-w-0">
+          <button id="btn-stage-prev" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-slate-300 font-bold text-sm disabled:opacity-30" title="이전 스테이지">◀</button>
+          <div class="min-w-0 px-1">
+            <div class="flex items-center gap-1.5">
+              <span id="ui-stage-title" class="text-xs sm:text-sm font-bold text-slate-100 truncate">1. 시작의 초원</span>
+            </div>
+            <div id="ui-stage-elem-badges" class="flex items-center gap-1 mt-0.5 text-[10px]"></div>
+          </div>
+          <button id="btn-stage-next" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-slate-300 font-bold text-sm disabled:opacity-30" title="다음 스테이지">▶</button>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-speed" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-bold text-amber-300 active:scale-95">1x</button>
+          <button id="btn-sfx" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-xs active:scale-95" title="효과음 켜기/끄기">🔇</button>
+        </div>
+      </div>
+
+      <!-- AUTO-CLAIM QUEST BAR -->
+      <div id="ui-quest-bar" class="mt-1.5 px-2.5 py-1 rounded-lg bg-[#162033] border border-slate-800 flex items-center justify-between text-[11px] transition-colors">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold text-[10px] shrink-0">목표</span>
+          <span id="ui-quest-text" class="text-slate-200 truncate">낡은 목검 +1 달성</span>
+        </div>
+        <span id="ui-quest-progress" class="text-amber-300 font-bold shrink-0 ml-2">0/1</span>
+      </div>
+    </header>
+
+    <!-- MAIN CONTENT AREA (SWITCHABLE BY TABS) -->
+    <main class="flex-1 flex flex-col min-h-0 overflow-hidden relative">
+      <!-- TAB 1: BATTLE & GEAR -->
+      <section id="tab-battle" class="flex-1 flex flex-col min-h-0">
+        <!-- BATTLE ARENA -->
+        <div id="arena-container" class="relative shrink-0 h-[218px] sm:h-[232px] overflow-hidden border-b border-slate-800 select-none">
+          <!-- Dynamic SVG Stage Background -->
+          <div id="arena-bg" class="absolute inset-0 pointer-events-none"></div>
+
+          <!-- Boss Mode Banner -->
+          <div id="boss-banner" class="hidden absolute top-1.5 left-1/2 -translate-x-1/2 z-20 px-3 py-0.5 rounded-full bg-red-600/90 border border-amber-300/70 text-[10px] font-extrabold text-white shadow-lg whitespace-nowrap tracking-wide">
+            👑 보스전 진행 중 · 장비 게이지 확률 ×2!
+          </div>
+
+          <!-- Active Elemental Stone Indicator -->
+          <div id="active-stone-badge" class="hidden absolute top-1.5 right-2 z-20 px-2 py-0.5 rounded-full bg-slate-900/85 border text-[10px] font-bold flex items-center gap-1"></div>
+
+          <!-- Essence Counter -->
+          <div class="absolute top-1.5 left-2 z-20 px-2 py-0.5 rounded-full bg-slate-900/80 border border-slate-700/80 text-[10px] text-cyan-300 font-bold flex items-center gap-1">
+            <span>✦ 돌파정수</span>
+            <span id="ui-essence">0</span>
+          </div>
+
+          <!-- Combatants Row -->
+          <div class="relative z-10 h-full flex items-center justify-between px-6 pt-5 pb-11">
+            <!-- HERO -->
+            <div class="flex flex-col items-center w-28 relative">
+              <div id="hero-floats" class="absolute -top-3 left-1/2 w-full h-0 pointer-events-none z-30"></div>
+              <div id="hero-sprite-wrap" class="w-20 h-20 flex items-center justify-center relative">
+                <div id="hero-aura" class="absolute inset-1 rounded-full pointer-events-none transition-all"></div>
+                <div id="hero-sprite" class="w-16 h-16 anim-idle relative z-10"></div>
+              </div>
+              <!-- Hero HP -->
+              <div class="w-24 mt-1">
+                <div class="flex justify-between text-[10px] font-bold mb-0.5">
+                  <span id="ui-hero-elem-tag" class="text-red-400">🔥 불</span>
+                  <span id="ui-hero-hp-text" class="text-emerald-300">10/10</span>
+                </div>
+                <div class="w-full h-2 bg-slate-900/90 rounded-full overflow-hidden border border-slate-700">
+                  <div id="ui-hero-hp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-green-400 transition-all duration-150" style="width:100%"></div>
+                </div>
+                <!-- 4-bar Skill Charge -->
+                <div class="flex items-center gap-0.5 mt-1" title="평타 4회마다 스킬 자동 시전">
+                  <div class="skill-pip flex-1 h-1.5 rounded-sm bg-slate-800 border border-slate-700"></div>
+                  <div class="skill-pip flex-1 h-1.5 rounded-sm bg-slate-800 border border-slate-700"></div>
+                  <div class="skill-pip flex-1 h-1.5 rounded-sm bg-slate-800 border border-slate-700"></div>
+                  <div class="skill-pip flex-1 h-1.5 rounded-sm bg-slate-800 border border-slate-700"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- VS / Status -->
+            <div class="flex flex-col items-center justify-center opacity-80">
+              <span id="ui-combat-status" class="text-[10px] font-bold text-slate-300 bg-slate-900/75 px-2 py-0.5 rounded-full border border-slate-700/70">자동 전투</span>
+            </div>
+
+            <!-- MONSTER -->
+            <div id="monster-tap-zone" class="flex flex-col items-center w-28 relative cursor-pointer active:scale-95 transition-transform" title="터치하여 응원 타격!">
+              <div id="monster-floats" class="absolute -top-3 left-1/2 w-full h-0 pointer-events-none z-30"></div>
+              <div id="monster-sprite-wrap" class="w-20 h-20 flex items-center justify-center relative">
+                <div id="monster-sprite" class="w-16 h-16 anim-idle relative z-10"></div>
+              </div>
+              <!-- Monster HP -->
+              <div class="w-24 mt-1">
+                <div class="flex justify-between text-[10px] font-bold mb-0.5">
+                  <span id="ui-monster-name" class="text-slate-200 truncate max-w-[62px]">초록 슬라임</span>
+                  <span id="ui-monster-hp-text" class="text-rose-300">3/3</span>
+                </div>
+                <div class="w-full h-2 bg-slate-900/90 rounded-full overflow-hidden border border-slate-700">
+                  <div id="ui-monster-hp-bar" class="h-full bg-gradient-to-r from-rose-600 to-red-400 transition-all duration-150" style="width:100%"></div>
+                </div>
+                <div id="ui-monster-stats" class="text-[9px] text-slate-400 text-center mt-0.5">ATK 1 · DEF 0</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Arena Action Bar: Boss Challenge & Elemental Stones -->
+          <div class="absolute bottom-1.5 left-2 right-2 z-20 flex items-center justify-between gap-1.5">
+            <button id="btn-boss" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-rose-600 to-orange-600 hover:from-rose-500 hover:to-orange-500 active:scale-95 text-white text-[11px] font-extrabold shadow-md border border-orange-300/40 flex items-center gap-1">
+              <span>👑 보스 도전</span>
+            </button>
+
+            <div class="flex items-center gap-1">
+              <button data-stone="fire" class="btn-stone px-2 py-1 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-red-500/40 text-[10px] font-bold text-red-300 flex items-center gap-1 active:scale-95">
+                <span class="w-3.5 h-3.5 inline-block stone-icon-fire"></span>
+                <span id="ui-stone-fire">0</span>
+              </button>
+              <button data-stone="ice" class="btn-stone px-2 py-1 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-sky-500/40 text-[10px] font-bold text-sky-300 flex items-center gap-1 active:scale-95">
+                <span class="w-3.5 h-3.5 inline-block stone-icon-ice"></span>
+                <span id="ui-stone-ice">0</span>
+              </button>
+              <button data-stone="lightning" class="btn-stone px-2 py-1 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-yellow-400/40 text-[10px] font-bold text-yellow-300 flex items-center gap-1 active:scale-95">
+                <span class="w-3.5 h-3.5 inline-block stone-icon-lightning"></span>
+                <span id="ui-stone-lightning">0</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- HERO COMPACT STAT STRIP -->
+        <div class="shrink-0 bg-[#0e1524] border-b border-slate-800/90 px-3 py-1.5 flex items-center justify-between text-[11px]">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <span>⚔️ <b id="stat-atk" class="text-amber-300">1</b></span>
+            <span>🛡️ <b id="stat-def" class="text-sky-300">0</b></span>
+            <span>💨 <b id="stat-eva" class="text-emerald-300">5%</b></span>
+            <span>⚡ <b id="stat-aspd" class="text-yellow-300">1.00</b></span>
+            <span>💚 <b id="stat-regen" class="text-green-400">0</b></span>
+          </div>
+          <span id="ui-total-lvl" class="text-[10px] text-slate-400 font-semibold">총 +0</span>
+        </div>
+
+        <!-- 8-SLOT 2x4 GEAR GRID -->
+        <div class="flex-1 overflow-y-auto scroll-thin p-2">
+          <div id="gear-grid" class="grid grid-cols-2 gap-2"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: ELEMENT & BREAKTHROUGH & ALCHEMY -->
+      <section id="tab-elem" class="hidden flex-1 overflow-y-auto scroll-thin p-3 space-y-3">
+        <!-- Active Element & Skill Card -->
+        <div class="bg-[#121928] border border-slate-800 rounded-2xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-sm font-extrabold text-slate-100">주력 속성 & 기본 스킬</h2>
+            <span class="text-[10px] text-slate-400">총성능 동등 · 취향 선택</span>
+          </div>
+          <div id="elem-selector" class="grid grid-cols-3 gap-2"></div>
+          <div id="elem-skill-desc" class="mt-2.5 p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 text-xs text-slate-300 leading-relaxed"></div>
+        </div>
+
+        <!-- Elemental Stone Alchemy -->
+        <div class="bg-[#121928] border border-slate-800 rounded-2xl p-3">
+          <div class="flex items-center justify-between mb-1">
+            <h2 class="text-sm font-extrabold text-slate-100">속성석 연성 (소프트락 방지)</h2>
+            <span class="text-[10px] text-amber-300 font-semibold">아무 속성석 2개 → 원하는 1개</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mb-2.5">저항 구간을 뚫을 약점 속성석이 부족할 때 보유한 다른 속성석을 연성해 만들 수 있습니다.</p>
+          <div class="grid grid-cols-3 gap-2" id="alchemy-buttons"></div>
+        </div>
+
+        <!-- Breakthrough Summary -->
+        <div class="bg-[#121928] border border-slate-800 rounded-2xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-sm font-extrabold text-slate-100">경계 돌파 현황</h2>
+            <span class="text-xs font-bold text-cyan-300">✦ 보유 정수: <span id="ui-essence-tab2">0</span></span>
+          </div>
+          <p class="text-[11px] text-slate-400 mb-2">장비는 +10, +25, +50, +100 이후 매 +50마다 경계 돌파를 거쳐 무한히 진화합니다.</p>
+          <div id="breakthrough-list" class="space-y-1.5"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: FREE ASSETS & SETTINGS -->
+      <section id="tab-assets" class="hidden flex-1 overflow-y-auto scroll-thin p-3 space-y-3">
+        <!-- Copyright-Free Notice -->
+        <div class="bg-gradient-to-br from-emerald-950/60 to-slate-900 border border-emerald-500/30 rounded-2xl p-3">
+          <div class="flex items-center gap-1.5 text-emerald-300 font-extrabold text-sm mb-1">
+            <span>✅ 100% 오리지널 저작권 프리(CC0) 에셋</span>
+          </div>
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            이 게임에 사용된 주인공, 몬스터 8종, 초보자 장비 8부위, 속성석 3종은 모두 코드로 직접 그린 오리지널 픽셀 아트입니다. 외부 IP나 저작권 문제가 없으며 아래에서 <b>SVG(벡터)</b> 또는 <b>PNG(256×256)</b>로 바로 저장해 자유롭게 사용하실 수 있습니다.
+          </p>
+        </div>
+
+        <!-- Asset Export Grid -->
+        <div class="bg-[#121928] border border-slate-800 rounded-2xl p-3">
+          <h2 class="text-sm font-extrabold text-slate-100 mb-2">오리지널 이미지 갤러리 (총 20종)</h2>
+          <div id="asset-gallery" class="grid grid-cols-2 gap-2"></div>
+        </div>
+
+        <!-- Settings & Save -->
+        <div class="bg-[#121928] border border-slate-800 rounded-2xl p-3 space-y-2.5">
+          <h2 class="text-sm font-extrabold text-slate-100">게임 설정</h2>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-300">레트로 효과음 (Web Audio)</span>
+            <button id="btn-sfx-setting" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 font-bold text-slate-200">꺼짐</button>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-300">인트로 스토리 다시 보기</span>
+            <button id="btn-replay-intro" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-bold text-slate-200">보기</button>
+          </div>
+          <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-800">
+            <span class="text-rose-300">저장 데이터 초기화</span>
+            <button id="btn-reset-save" class="px-3 py-1.5 rounded-lg bg-rose-950/80 hover:bg-rose-900 border border-rose-700/60 font-bold text-rose-200">초기화</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- BOTTOM NAVIGATION (3 TABS) -->
+    <nav class="shrink-0 bg-[#101726] border-t border-slate-800 grid grid-cols-3 h-14 z-20">
+      <button data-tab="battle" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-amber-300 bg-slate-800/50 font-bold text-[11px]">
+        <span class="text-base leading-none">⚔️</span>
+        <span>전투·장비</span>
+      </button>
+      <button data-tab="elem" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-400 font-semibold text-[11px]">
+        <span class="text-base leading-none">🔮</span>
+        <span>속성·돌파</span>
+      </button>
+      <button data-tab="assets" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-slate-400 font-semibold text-[11px]">
+        <span class="text-base leading-none">🎨</span>
+        <span>에셋·설정</span>
+      </button>
+    </nav>
+
+    <!-- GEAR DETAIL MODAL -->
+    <div id="gear-modal" class="hidden absolute inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-w-sm bg-[#121928] border border-slate-700 rounded-2xl p-4 shadow-2xl">
+        <div class="flex items-start justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2.5">
+            <div id="modal-gear-icon" class="w-12 h-12 rounded-xl bg-slate-900 border border-slate-700 p-1.5 flex items-center justify-center"></div>
+            <div>
+              <div id="modal-gear-name" class="text-sm font-extrabold text-amber-300">낡은 목검 +0</div>
+              <div id="modal-gear-trigger" class="text-[11px] text-slate-400">성장 조건: 매 타격 시</div>
+            </div>
+          </div>
+          <button id="btn-close-modal" class="w-7 h-7 rounded-lg bg-slate-800 text-slate-300 font-bold text-xs">✕</button>
+        </div>
+        <div id="modal-gear-body" class="space-y-2 text-xs text-slate-200"></div>
+        <div id="modal-gear-footer" class="mt-3 pt-3 border-t border-slate-800 flex justify-end gap-2"></div>
+      </div>
+    </div>
+
+    <!-- RESET CONFIRM MODAL (No window.confirm!) -->
+    <div id="reset-modal" class="hidden absolute inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-w-xs bg-[#121928] border border-rose-700/60 rounded-2xl p-4 text-center shadow-2xl">
+        <div class="text-base font-extrabold text-rose-300 mb-1.5">데이터를 초기화할까요?</div>
+        <p class="text-xs text-slate-300 mb-4">모든 장비 단련 기록과 스테이지 진행이 처음으로 돌아갑니다.</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-reset-cancel" class="py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-bold">취소</button>
+          <button id="btn-reset-confirm" class="py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">초기화</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3-CUT META INTRO OVERLAY -->
+    <div id="intro-overlay" class="hidden absolute inset-0 z-50 bg-[#070b14] flex flex-col justify-between p-6">
+      <div class="flex justify-between items-center">
+        <span class="text-xs font-extrabold tracking-widest text-amber-400">ONE GEAR RPG</span>
+        <button id="btn-intro-skip" class="text-xs text-slate-400 hover:text-slate-200 px-2 py-1 rounded-lg bg-slate-900 border border-slate-800">건너뛰기</button>
+      </div>
+
+      <div id="intro-content" class="my-auto flex flex-col items-center text-center space-y-5"></div>
+
+      <div id="intro-footer" class="pb-2"></div>
+    </div>
+
+    <!-- TOAST MESSAGE -->
+    <div id="toast" class="pointer-events-none opacity-0 transition-opacity duration-300 absolute top-16 left-1/2 -translate-x-1/2 z-50 px-3.5 py-1.5 rounded-full bg-slate-900/95 border border-amber-400/60 text-amber-200 text-xs font-bold shadow-xl whitespace-nowrap"></div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. 100% ORIGINAL COPYRIGHT-FREE PIXEL-ART SVG ASSETS (CC0)
+       Zero external URLs, zero copyrighted characters.
+       ========================================================================= */
+    const SVG_ASSETS = {
+      hero: {
+        name: '초보자 모험가',
+        category: '캐릭터',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <!-- Hair -->
+          <rect x="5" y="1" width="6" height="2" fill="#475569"/>
+          <rect x="4" y="2" width="1" height="2" fill="#334155"/>
+          <!-- Face -->
+          <rect x="5" y="3" width="6" height="4" fill="#fed7aa"/>
+          <rect x="6" y="4" width="1" height="1" fill="#0f172a"/>
+          <rect x="9" y="4" width="1" height="1" fill="#0f172a"/>
+          <!-- Tattered Cloth Tunic -->
+          <rect x="4" y="7" width="8" height="5" fill="#94a3b8"/>
+          <rect x="5" y="7" width="6" height="4" fill="#cbd5e1"/>
+          <rect x="5" y="10" width="6" height="1" fill="#b45309"/> <!-- Rope belt -->
+          <rect x="4" y="11" width="2" height="1" fill="#64748b"/>
+          <rect x="10" y="11" width="2" height="1" fill="#64748b"/>
+          <!-- Patched Pants & Straw Sandals -->
+          <rect x="5" y="12" width="2" height="2" fill="#475569"/>
+          <rect x="9" y="12" width="2" height="2" fill="#475569"/>
+          <rect x="5" y="14" width="2" height="1" fill="#eab308"/>
+          <rect x="9" y="14" width="2" height="1" fill="#eab308"/>
+          <!-- Wooden Sword in Right Hand -->
+          <rect x="12" y="9" width="2" height="1" fill="#78350f"/>
+          <rect x="13" y="4" width="1" height="5" fill="#d97706"/>
+          <rect x="13" y="3" width="1" height="1" fill="#f59e0b"/>
+          <rect x="12" y="8" width="3" height="1" fill="#92400e"/>
+        </svg>`
+      },
+      slime: {
+        name: '초록 슬라임',
+        category: '몬스터',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <rect x="5" y="5" width="6" height="1" fill="#16a34a"/>
+          <rect x="3" y="6" width="10" height="2" fill="#22c55e"/>
+          <rect x="2" y="8" width="12" height="5" fill="#22c55e"/>
+          <rect x="3" y="13" width="10" height="1" fill="#15803d"/>
+          <rect x="4" y="7" width="2" height="1" fill="#86efac"/>
+          <rect x="5" y="9" width="2" height="2" fill="#052e16"/>
+          <rect x="9" y="9" width="2" height="2" fill="#052e16"/>
+          <rect x="5" y="9" width="1" height="1" fill="#ffffff"/>
+          <rect x="9" y="9" width="1" height="1" fill="#ffffff"/>
+        </svg>`
+      },
+      king_slime: {
+        name: '거대 왕슬라임 (보스)',
+        category: '보스',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <!-- Golden Crown -->
+          <rect x="5" y="1" width="1" height="2" fill="#facc15"/>
+          <rect x="7" y="1" width="2" height="2" fill="#facc15"/>
+          <rect x="10" y="1" width="1" height="2" fill="#facc15"/>
+          <rect x="5" y="3" width="6" height="2" fill="#eab308"/>
+          <rect x="7" y="3" width="2" height="1" fill="#ef4444"/>
+          <!-- Giant Body -->
+          <rect x="3" y="5" width="10" height="2" fill="#16a34a"/>
+          <rect x="1" y="7" width="14" height="6" fill="#22c55e"/>
+          <rect x="2" y="13" width="12" height="2" fill="#15803d"/>
+          <rect x="3" y="7" width="2" height="2" fill="#86efac"/>
+          <rect x="4" y="9" width="2" height="2" fill="#052e16"/>
+          <rect x="10" y="9" width="2" height="2" fill="#052e16"/>
+          <rect x="6" y="11" width="4" height="1" fill="#14532d"/>
+        </svg>`
+      },
+      flame_lizard: {
+        name: '불꽃 도마뱀',
+        category: '몬스터',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <!-- Flame crest -->
+          <rect x="6" y="2" width="2" height="2" fill="#facc15"/>
+          <rect x="5" y="3" width="4" height="2" fill="#f97316"/>
+          <!-- Head & Body -->
+          <rect x="4" y="5" width="7" height="4" fill="#ef4444"/>
+          <rect x="5" y="6" width="2" height="1" fill="#fef08a"/>
+          <rect x="6" y="9" width="6" height="4" fill="#dc2626"/>
+          <rect x="7" y="10" width="3" height="3" fill="#fb923c"/>
+          <!-- Tail flame -->
+          <rect x="12" y="10" width="2" height="2" fill="#ef4444"/>
+          <rect x="13" y="8" width="2" height="2" fill="#f97316"/>
+          <rect x="14" y="7" width="1" height="1" fill="#fde047"/>
+          <!-- Legs -->
+          <rect x="6" y="13" width="2" height="2" fill="#991b1b"/>
+          <rect x="10" y="13" width="2" height="2" fill="#991b1b"/>
+        </svg>`
+      },
+      lava_golem: {
+        name: '용암 골렘 (보스)',
+        category: '보스',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <rect x="4" y="2" width="8" height="4" fill="#44403c"/>
+          <rect x="5" y="3" width="2" height="1" fill="#facc15"/>
+          <rect x="9" y="3" width="2" height="1" fill="#facc15"/>
+          <!-- Shoulders & Torso -->
+          <rect x="1" y="5" width="3" height="6" fill="#57534e"/>
+          <rect x="12" y="5" width="3" height="6" fill="#57534e"/>
+          <rect x="4" y="6" width="8" height="6" fill="#292524"/>
+          <!-- Lava Cracks -->
+          <rect x="6" y="7" width="4" height="1" fill="#f97316"/>
+          <rect x="7" y="8" width="2" height="2" fill="#facc15"/>
+          <rect x="2" y="8" width="1" height="2" fill="#ef4444"/>
+          <rect x="13" y="8" width="1" height="2" fill="#ef4444"/>
+          <!-- Legs -->
+          <rect x="4" y="12" width="3" height="3" fill="#44403c"/>
+          <rect x="9" y="12" width="3" height="3" fill="#44403c"/>
+        </svg>`
+      },
+      frost_wolf: {
+        name: '서리 늑대',
+        category: '몬스터',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <!-- Ears -->
+          <rect x="3" y="3" width="2" height="2" fill="#38bdf8"/>
+          <rect x="7" y="3" width="2" height="2" fill="#38bdf8"/>
+          <!-- Head -->
+          <rect x="2" y="5" width="7" height="4" fill="#bae6fd"/>
+          <rect x="4" y="6" width="1" height="1" fill="#0369a1"/>
+          <rect x="2" y="7" width="2" height="1" fill="#0f172a"/>
+          <!-- Body -->
+          <rect x="6" y="8" width="7" height="4" fill="#7dd3fc"/>
+          <rect x="12" y="6" width="2" height="3" fill="#e0f2fe"/> <!-- Tail -->
+          <!-- Legs -->
+          <rect x="6" y="12" width="2" height="3" fill="#0284c7"/>
+          <rect x="11" y="12" width="2" height="3" fill="#0284c7"/>
+        </svg>`
+      },
+      glacier_yeti: {
+        name: '빙하 설인 (보스)',
+        category: '보스',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <!-- Horns -->
+          <rect x="3" y="1" width="2" height="2" fill="#0284c7"/>
+          <rect x="11" y="1" width="2" height="2" fill="#0284c7"/>
+          <!-- Fur Body -->
+          <rect x="4" y="2" width="8" height="4" fill="#e0f2fe"/>
+          <rect x="5" y="4" width="2" height="1" fill="#0ea5e9"/>
+          <rect x="9" y="4" width="2" height="1" fill="#0ea5e9"/>
+          <rect x="2" y="6" width="12" height="6" fill="#bae6fd"/>
+          <rect x="4" y="7" width="8" height="4" fill="#f0f9ff"/>
+          <!-- Ice Fists -->
+          <rect x="1" y="9" width="2" height="3" fill="#38bdf8"/>
+          <rect x="13" y="9" width="2" height="3" fill="#38bdf8"/>
+          <!-- Feet -->
+          <rect x="4" y="12" width="3" height="3" fill="#7dd3fc"/>
+          <rect x="9" y="12" width="3" height="3" fill="#7dd3fc"/>
+        </svg>`
+      },
+      storm_bat: {
+        name: '전격 박쥐',
+        category: '몬스터',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <!-- Wings -->
+          <rect x="1" y="5" width="4" height="3" fill="#581c87"/>
+          <rect x="11" y="5" width="4" height="3" fill="#581c87"/>
+          <rect x="2" y="8" width="3" height="2" fill="#7e22ce"/>
+          <rect x="11" y="8" width="3" height="2" fill="#7e22ce"/>
+          <!-- Body -->
+          <rect x="6" y="4" width="1" height="2" fill="#a855f7"/>
+          <rect x="9" y="4" width="1" height="2" fill="#a855f7"/>
+          <rect x="5" y="6" width="6" height="5" fill="#6b21a8"/>
+          <rect x="6" y="7" width="1" height="1" fill="#fde047"/>
+          <rect x="9" y="7" width="1" height="1" fill="#fde047"/>
+          <!-- Spark -->
+          <rect x="7" y="11" width="2" height="2" fill="#facc15"/>
+        </svg>`
+      },
+      storm_wyvern: {
+        name: '폭풍 와이번 (보스)',
+        category: '보스',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <!-- Wings -->
+          <rect x="1" y="3" width="4" height="6" fill="#4c1d95"/>
+          <rect x="11" y="3" width="4" height="6" fill="#4c1d95"/>
+          <rect x="2" y="4" width="2" height="3" fill="#facc15"/>
+          <rect x="12" y="4" width="2" height="3" fill="#facc15"/>
+          <!-- Head & Crest -->
+          <rect x="6" y="1" width="4" height="2" fill="#fde047"/>
+          <rect x="5" y="3" width="6" height="4" fill="#6d28d9"/>
+          <rect x="6" y="4" width="1" height="1" fill="#fef08a"/>
+          <rect x="9" y="4" width="1" height="1" fill="#fef08a"/>
+          <!-- Torso & Tail -->
+          <rect x="5" y="7" width="6" height="5" fill="#5b21b6"/>
+          <rect x="7" y="8" width="2" height="3" fill="#facc15"/>
+          <rect x="6" y="12" width="4" height="2" fill="#4c1d95"/>
+          <rect x="7" y="14" width="2" height="1" fill="#fde047"/>
+        </svg>`
+      },
+      /* 8 Beginner Gear Icons */
+      weapon: {
+        name: '낡은 목검',
+        category: '장비',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <rect x="11" y="2" width="3" height="3" fill="#f59e0b"/>
+          <rect x="9" y="4" width="3" height="3" fill="#d97706"/>
+          <rect x="7" y="6" width="3" height="3" fill="#b45309"/>
+          <rect x="4" y="8" width="5" height="2" fill="#78350f"/>
+          <rect x="5" y="10" width="2" height="3" fill="#92400e"/>
+          <rect x="3" y="11" width="2" height="2" fill="#451a03"/>
+        </svg>`
+      },
+      armor: {
+        name: '누더기 천옷',
+        category: '장비',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <rect x="4" y="3" width="8" height="2" fill="#cbd5e1"/>
+          <rect x="2" y="4" width="3" height="4" fill="#94a3b8"/>
+          <rect x="11" y="4" width="3" height="4" fill="#94a3b8"/>
+          <rect x="4" y="5" width="8" height="8" fill="#cbd5e1"/>
+          <rect x="6" y="3" width="4" height="2" fill="#1e293b"/>
+          <rect x="5" y="11" width="2" height="2" fill="#64748b"/>
+          <rect x="9" y="10" width="2" height="3" fill="#64748b"/>
+        </svg>`
+      },
+      bracer: {
+        name: '해진 무명 아대',
+        category: '장비',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <rect x="4" y="4" width="8" height="8" fill="#d6d3d1"/>
+          <rect x="5" y="5" width="6" height="2" fill="#a8a29e"/>
+          <rect x="5" y="9" width="6" height="2" fill="#a8a29e"/>
+          <rect x="4" y="7" width="8" height="1" fill="#78716c"/>
+        </svg>`
+      },
+      belt: {
+        name: '새끼줄 허리띠',
+        category: '장비',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <rect x="2" y="6" width="12" height="4" fill="#b45309"/>
+          <rect x="3" y="7" width="2" height="2" fill="#f59e0b"/>
+          <rect x="11" y="7" width="2" height="2" fill="#f59e0b"/>
+          <rect x="6" y="5" width="4" height="6" fill="#d97706"/>
+          <rect x="7" y="7" width="2" height="2" fill="#78350f"/>
+        </svg>`
+      },
+      pants: {
+        name: '기워 입은 면바지',
+        category: '장비',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <rect x="4" y="3" width="8" height="3" fill="#64748b"/>
+          <rect x="4" y="6" width="3" height="7" fill="#475569"/>
+          <rect x="9" y="6" width="3" height="7" fill="#475569"/>
+          <rect x="5" y="9" width="2" height="2" fill="#94a3b8"/>
+        </svg>`
+      },
+      shoes: {
+        name: '닳아버린 짚신',
+        category: '장비',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <rect x="2" y="9" width="12" height="3" fill="#ca8a04"/>
+          <rect x="3" y="8" width="9" height="1" fill="#eab308"/>
+          <rect x="5" y="6" width="4" height="2" fill="#a16207"/>
+          <rect x="4" y="12" width="8" height="1" fill="#854d0e"/>
+        </svg>`
+      },
+      ring: {
+        name: '빛바랜 구리 반지',
+        category: '장비',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <rect x="5" y="4" width="6" height="2" fill="#ea580c"/>
+          <rect x="4" y="6" width="2" height="4" fill="#c2410c"/>
+          <rect x="10" y="6" width="2" height="4" fill="#c2410c"/>
+          <rect x="5" y="10" width="6" height="2" fill="#9a3412"/>
+          <rect x="7" y="3" width="2" height="2" fill="#fb923c"/>
+        </svg>`
+      },
+      earring: {
+        name: '깎다만 돌 귀걸이',
+        category: '장비',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <rect x="7" y="2" width="2" height="3" fill="#94a3b8"/>
+          <rect x="6" y="5" width="4" height="2" fill="#64748b"/>
+          <rect x="5" y="7" width="6" height="4" fill="#475569"/>
+          <rect x="6" y="11" width="4" height="2" fill="#334155"/>
+          <rect x="7" y="8" width="2" height="2" fill="#38bdf8"/>
+        </svg>`
+      },
+      /* 3 Elemental Stones */
+      fire_stone: {
+        name: '적염석 (불)',
+        category: '속성석',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <rect x="6" y="2" width="4" height="2" fill="#fca5a5"/>
+          <rect x="4" y="4" width="8" height="8" fill="#ef4444"/>
+          <rect x="6" y="12" width="4" height="2" fill="#b91c1c"/>
+          <rect x="6" y="6" width="3" height="3" fill="#fde047"/>
+        </svg>`
+      },
+      ice_stone: {
+        name: '한빙석 (얼음)',
+        category: '속성석',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <rect x="6" y="2" width="4" height="2" fill="#e0f2fe"/>
+          <rect x="4" y="4" width="8" height="8" fill="#38bdf8"/>
+          <rect x="6" y="12" width="4" height="2" fill="#0369a1"/>
+          <rect x="6" y="6" width="3" height="3" fill="#ffffff"/>
+        </svg>`
+      },
+      lightning_stone: {
+        name: '자전석 (번개)',
+        category: '속성석',
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" class="pixel-svg w-full h-full">
+          <rect x="6" y="2" width="4" height="2" fill="#fef9c3"/>
+          <rect x="4" y="4" width="8" height="8" fill="#eab308"/>
+          <rect x="6" y="12" width="4" height="2" fill="#a16207"/>
+          <rect x="7" y="5" width="2" height="3" fill="#ffffff"/>
+          <rect x="6" y="8" width="2" height="3" fill="#ffffff"/>
+        </svg>`
+      }
+    };
+
+    /* =========================================================================
+       2. GAME DATA & CONFIGURATION (Strict Spec Adherence)
+       ========================================================================= */
+    const ELEMENTS = {
+      fire: {
+        id: 'fire', name: '불', icon: '🔥', color: 'text-red-400', border: 'border-red-500/60', bg: 'bg-red-500/15',
+        stoneName: '적염석', stoneKey: 'fire_stone',
+        skillName: '잔불 긋기',
+        desc: '평타 4회마다 화염 피해 + 2초간 방어 무시 화상 틱. 보스처럼 오래 버티는 적에게 묵직한 지속 딜을 넣습니다.'
+      },
+      ice: {
+        id: 'ice', name: '얼음', icon: '❄️', color: 'text-sky-400', border: 'border-sky-500/60', bg: 'bg-sky-500/15',
+        stoneName: '한빙석', stoneKey: 'ice_stone',
+        skillName: '서리 베기',
+        desc: '평타 4회마다 냉기 피해 + 다음 피격 1회 피해 감소 보호막(피격 판정은 유지되어 방어구 게이지 정상 상승).'
+      },
+      lightning: {
+        id: 'lightning', name: '번개', icon: '⚡', color: 'text-yellow-300', border: 'border-yellow-400/60', bg: 'bg-yellow-500/15',
+        stoneName: '자전석', stoneKey: 'lightning_stone',
+        skillName: '스파크 연격',
+        desc: '평타 4회마다 빠른 2연타 번개 피해 + 2초간 회피율 상승. 경쾌한 타격감과 바지·신발 단련에 유리합니다.'
+      }
+    };
+
+    const GEAR_DEFS = [
+      {
+        id: 'weapon', trigger: 'hit', triggerLabel: '매 타격 시', slotMult: 1.0, gain: 1,
+        statDesc: (lvl) => `공격력 +${lvl}`,
+        tiers: [
+          { min: 0, name: '낡은 목검' },
+          { min: 10, name: '손때 묻은 목검' },
+          { min: 25, name: '단단한 참나무 목검' },
+          { min: 50, name: '마력 깃든 고목검' },
+          { min: 100, name: '세계수의 목검' }
+        ]
+      },
+      {
+        id: 'armor', trigger: 'damaged', triggerLabel: '매 피격 시', slotMult: 1.0, gain: 1,
+        statDesc: (lvl) => `방어력 +${lvl}`,
+        tiers: [
+          { min: 0, name: '누더기 천옷' },
+          { min: 10, name: '기워낸 천옷' },
+          { min: 25, name: '기백이 깃든 천옷' },
+          { min: 50, name: '수호의 영험한 천옷' },
+          { min: 100, name: '성좌를 두른 천옷' }
+        ]
+      },
+      {
+        id: 'bracer', trigger: 'damaged', triggerLabel: '매 피격 시', slotMult: 1.0, gain: 1,
+        statDesc: (lvl) => `최대 체력 +${lvl * 2}`,
+        tiers: [
+          { min: 0, name: '해진 무명 아대' },
+          { min: 10, name: '단단히 감은 아대' },
+          { min: 25, name: '강철보다 질긴 아대' },
+          { min: 50, name: '결의의 무명 아대' },
+          { min: 100, name: '불굴의 무명 아대' }
+        ]
+      },
+      {
+        id: 'belt', trigger: 'damaged', triggerLabel: '매 피격 시', slotMult: 1.0, gain: 1,
+        statDesc: (lvl) => `전투 재생 +${lvl}/4초`,
+        tiers: [
+          { min: 0, name: '새끼줄 허리띠' },
+          { min: 10, name: '질긴 삼베 새끼줄' },
+          { min: 25, name: '용기를 묶은 새끼줄' },
+          { min: 50, name: '불멸을 엮은 새끼줄' },
+          { min: 100, name: '천명을 묶은 새끼줄' }
+        ]
+      },
+      {
+        id: 'pants', trigger: 'evade', triggerLabel: '매 회피 시', slotMult: 3.0, gain: 2,
+        statDesc: (lvl) => lvl <= 50 ? `회피율 +${lvl}%` : `회피율 +50% · HP +${lvl - 50}`,
+        tiers: [
+          { min: 0, name: '기워 입은 면바지' },
+          { min: 10, name: '가벼운 면바지' },
+          { min: 25, name: '바람을 가르는 면바지' },
+          { min: 50, name: '구름을 찢는 면바지' },
+          { min: 100, name: '허공을 걷는 면바지' }
+        ]
+      },
+      {
+        id: 'shoes', trigger: 'evade', triggerLabel: '매 회피 시', slotMult: 3.0, gain: 2,
+        statDesc: (lvl) => `공격 속도 +${(lvl * 0.03).toFixed(2)}/s`,
+        tiers: [
+          { min: 0, name: '닳아버린 짚신' },
+          { min: 10, name: '새로 삼은 짚신' },
+          { min: 25, name: '구름을 딛는 짚신' },
+          { min: 50, name: '번개를 밟는 짚신' },
+          { min: 100, name: '신역을 밟는 짚신' }
+        ]
+      },
+      {
+        id: 'ring', trigger: 'skill', triggerLabel: '매 스킬 시전 시', slotMult: 2.0, gain: 2,
+        statDesc: (lvl) => `스킬 추가 피해 +${lvl}`,
+        tiers: [
+          { min: 0, name: '빛바랜 구리 반지' },
+          { min: 10, name: '닦아낸 구리 반지' },
+          { min: 25, name: '원소가 숨 쉬는 반지' },
+          { min: 50, name: '진리가 새겨진 반지' },
+          { min: 100, name: '태초의 구리 반지' }
+        ]
+      },
+      {
+        id: 'earring', trigger: 'skill', triggerLabel: '매 스킬 시전 시', slotMult: 2.0, gain: 2,
+        statDesc: (lvl) => `속성 발동 보너스 +${lvl}`,
+        tiers: [
+          { min: 0, name: '깎다만 돌 귀걸이' },
+          { min: 10, name: '다듬은 돌 귀걸이' },
+          { min: 25, name: '마력이 공명하는 귀걸이' },
+          { min: 50, name: '성운이 깃든 귀걸이' },
+          { min: 100, name: '별빛이 깃든 돌 귀걸이' }
+        ]
+      }
+    ];
+
+    const BASE_STAGES = [
+      {
+        id: 1, name: '시작의 초원', biome: 'meadow', resist: null, weak: null, dropStone: null, recLvl: 1,
+        mob: { name: '초록 슬라임', sprite: 'slime', hp: 3, atk: 1, def: 0, aspd: 0.7 },
+        boss: { name: '거대 왕슬라임', sprite: 'king_slime', hp: 18, atk: 2, def: 0, aspd: 0.6 }
+      },
+      {
+        id: 2, name: '잿빛 화산지대', biome: 'volcano', resist: 'fire', weak: 'ice', dropStone: 'fire', recLvl: 3,
+        mob: { name: '불꽃 도마뱀', sprite: 'flame_lizard', hp: 12, atk: 3, def: 1, aspd: 0.8 },
+        boss: { name: '용암 골렘', sprite: 'lava_golem', hp: 45, atk: 4, def: 2, aspd: 0.6 }
+      },
+      {
+        id: 3, name: '서리 고원', biome: 'glacier', resist: 'ice', weak: 'lightning', dropStone: 'ice', recLvl: 6,
+        mob: { name: '서리 늑대', sprite: 'frost_wolf', hp: 24, atk: 5, def: 2, aspd: 0.9 },
+        boss: { name: '빙하 설인', sprite: 'glacier_yeti', hp: 80, atk: 6, def: 4, aspd: 0.65 }
+      },
+      {
+        id: 4, name: '뇌전 협곡', biome: 'storm', resist: 'lightning', weak: 'fire', dropStone: 'lightning', recLvl: 10,
+        mob: { name: '전격 박쥐', sprite: 'storm_bat', hp: 40, atk: 7, def: 4, aspd: 1.0 },
+        boss: { name: '폭풍 와이번', sprite: 'storm_wyvern', hp: 130, atk: 9, def: 6, aspd: 0.7 }
+      }
+    ];
+
+    function getStageData(stageNum) {
+      if (stageNum <= 4) return BASE_STAGES[stageNum - 1];
+      const cycleIdx = (stageNum - 2) % 3; // 0: volcano, 1: glacier, 2: storm
+      const template = BASE_STAGES[cycleIdx + 1];
+      const tier = stageNum - 4;
+      const recLvl = 10 + tier * 4;
+      return {
+        id: stageNum,
+        name: `${template.name} 심층 ${tier}`,
+        biome: template.biome,
+        resist: template.resist,
+        weak: template.weak,
+        dropStone: template.dropStone,
+        recLvl,
+        mob: {
+          name: `심층 ${template.mob.name}`,
+          sprite: template.mob.sprite,
+          hp: 40 + tier * 22,
+          atk: 7 + tier * 3,
+          def: 4 + tier * 2,
+          aspd: Math.min(1.3, 1.0 + tier * 0.03)
+        },
+        boss: {
+          name: `군주 ${template.boss.name}`,
+          sprite: template.boss.sprite,
+          hp: 130 + tier * 65,
+          atk: 9 + tier * 4,
+          def: 6 + tier * 3,
+          aspd: Math.min(1.0, 0.7 + tier * 0.02)
+        }
+      };
+    }
+
+    const QUESTS = [
+      { id: 'q1', text: '낡은 목검 +1 달성', target: 1, getVal: (s) => s.gear.weapon.lvl, reward: { essence: 2 }, rewardText: '돌파정수 +2' },
+      { id: 'q2', text: '1스테이지 보스 처치', target: 2, getVal: (s) => s.maxStage, reward: { essence: 3 }, rewardText: '돌파정수 +3' },
+      { id: 'q3', text: '전체 장비 강화 합계 +10', target: 10, getVal: (s) => getTotalGearLvl(s), reward: { essence: 5 }, rewardText: '돌파정수 +5' },
+      { id: 'q4', text: '2스테이지 용암 골렘 처치', target: 3, getVal: (s) => s.maxStage, reward: { essence: 6 }, rewardText: '돌파정수 +6' },
+      { id: 'q5', text: '3스테이지 빙하 설인 처치', target: 4, getVal: (s) => s.maxStage, reward: { essence: 10 }, rewardText: '돌파정수 +10' },
+      { id: 'q6', text: '장비 1부위 첫 경계 돌파 (+10)', target: 1, getVal: (s) => Object.values(s.gear).filter(g => g.breakthroughs >= 1).length, reward: { essence: 15 }, rewardText: '돌파정수 +15' },
+      { id: 'q7', text: '4스테이지 폭풍 와이번 처치', target: 5, getVal: (s) => s.maxStage, reward: { essence: 20 }, rewardText: '돌파정수 +20' }
+    ];
+
+    /* =========================================================================
+       3. WEB AUDIO RETRO SFX SYNTHESIZER (Zero External Files)
+       ========================================================================= */
+    const SFX = {
+      ctx: null,
+      enabled: false,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+      },
+      play(type) {
+        if (!this.enabled) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+          if (this.ctx.state === 'suspended') this.ctx.resume();
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          if (type === 'hit') {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(220, now);
+            osc.frequency.exponentialRampToValueAtTime(90, now + 0.06);
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+            osc.start(now); osc.stop(now + 0.06);
+          } else if (type === 'skill') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(420, now);
+            osc.frequency.exponentialRampToValueAtTime(760, now + 0.12);
+            gain.gain.setValueAtTime(0.07, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+            osc.start(now); osc.stop(now + 0.13);
+          } else if (type === 'levelup') {
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(523.25, now);
+            osc.frequency.setValueAtTime(659.25, now + 0.07);
+            osc.frequency.setValueAtTime(783.99, now + 0.14);
+            gain.gain.setValueAtTime(0.05, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+            osc.start(now); osc.stop(now + 0.24);
+          } else if (type === 'gauge') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(680, now);
+            gain.gain.setValueAtTime(0.03, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+            osc.start(now); osc.stop(now + 0.05);
+          }
+        } catch (e) { /* Ignore audio errors */ }
+      }
+    };
+
+    /* =========================================================================
+       4. STATE & PERSISTENCE
+       ========================================================================= */
+    const SAVE_KEY = 'one_gear_rpg_v1';
+
+    function createDefaultState() {
+      const gear = {};
+      GEAR_DEFS.forEach(g => {
+        gear[g.id] = { lvl: 0, gauge: 0, fails: 0, breakthroughs: 0 };
+      });
+      return {
+        introDone: false,
+        element: 'fire',
+        stage: 1,
+        maxStage: 1,
+        essence: 0,
+        stones: { fire: 0, ice: 0, lightning: 0 },
+        speed: 1,
+        questIdx: 0,
+        firstBossCleared: false,
+        gear
+      };
+    }
+
+    let state = createDefaultState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = { ...createDefaultState(), ...parsed };
+          GEAR_DEFS.forEach(g => {
+            if (!state.gear[g.id]) state.gear[g.id] = { lvl: 0, gauge: 0, fails: 0, breakthroughs: 0 };
+          });
+        }
+      } catch (e) {
+        state = createDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    /* =========================================================================
+       5. CORE FORMULAS (Breakthrough, Naming, Probability, Stats)
+       ========================================================================= */
+    function getNextBreakthroughWall(breakthroughs) {
+      if (breakthroughs === 0) return 10;
+      if (breakthroughs === 1) return 25;
+      if (breakthroughs === 2) return 50;
+      if (breakthroughs === 3) return 100;
+      return 100 + (breakthroughs - 3) * 50;
+    }
+
+    function getBreakthroughCost(breakthroughs) {
+      return 5 + breakthroughs * 8;
+    }
+
+    function isAtBreakthroughWall(gearState) {
+      const wall = getNextBreakthroughWall(gearState.breakthroughs);
+      return gearState.lvl >= wall && gearState.gauge >= 10;
+    }
+
+    function getGearDisplayName(def, lvl) {
+      let baseName = def.tiers[0].name;
+      for (const t of def.tiers) {
+        if (lvl >= t.min) baseName = t.name;
+      }
+      if (lvl < 150) return `${baseName} +${lvl}`;
+      const extra = Math.floor((lvl - 100) / 50);
+      if (lvl < 500) return `[초월 ${extra}] ${baseName} +${lvl}`;
+      if (lvl < 1000) return `[영겁 ${extra - 7}] ${baseName} +${lvl}`;
+      return `[무한 ${extra - 17}] ${baseName} +${lvl}`;
+    }
+
+    function getGearTierClass(lvl) {
+      if (lvl >= 100) return 'tier-4';
+      if (lvl >= 50) return 'tier-3';
+      if (lvl >= 25) return 'tier-2';
+      if (lvl >= 10) return 'tier-1';
+      return 'tier-0';
+    }
+
+    function getBaseProb(lvl) {
+      if (lvl <= 2) return 100;
+      if (lvl === 3) return 75;
+      if (lvl === 4) return 68;
+      if (lvl === 5) return 60;
+      if (lvl === 6) return 50;
+      if (lvl === 7) return 46;
+      if (lvl === 8) return 42;
+      if (lvl === 9) return 38;
+      if (lvl === 10) return 35;
+      if (lvl <= 30) {
+        // Linear 30 -> 12
+        return 30 - ((lvl - 11) / 19) * 18;
+      }
+      if (lvl <= 99) {
+        // Linear 10 -> 3
+        return 10 - ((lvl - 31) / 68) * 7;
+      }
+      return 1.5;
+    }
+
+    function calcGaugeProb(def, gearState, isBossBattle) {
+      const stageData = getStageData(state.stage);
+      const base = getBaseProb(gearState.lvl);
+      const segMult = gearState.gauge >= 8 ? 0.5 : 1.0;
+      const diff = gearState.lvl - stageData.recLvl;
+      let stageMult = 1.0;
+      if (diff >= 6) stageMult = 0.1;
+      else if (diff >= 3) stageMult = 0.5;
+      const bossMult = isBossBattle ? 2.0 : 1.0;
+
+      const raw = base * def.slotMult * segMult * stageMult * bossMult;
+      const clamped = Math.max(1, Math.min(100, raw));
+      return {
+        finalProb: clamped,
+        base, segMult, stageMult, bossMult
+      };
+    }
+
+    function getHeroStats() {
+      const g = state.gear;
+      const pantsEva = Math.min(50, g.pants.lvl);
+      const pantsExtraHp = Math.max(0, g.pants.lvl - 50);
+      return {
+        maxHp: 10 + g.bracer.lvl * 2 + pantsExtraHp,
+        atk: 1 + g.weapon.lvl,
+        def: 0 + g.armor.lvl,
+        eva: 5 + pantsEva,
+        aspd: +(1.0 + g.shoes.lvl * 0.03).toFixed(2),
+        regen: g.belt.lvl,
+        skillBonus: g.ring.lvl,
+        elemBonus: g.earring.lvl
+      };
+    }
+
+    function getTotalGearLvl(s = state) {
+      return Object.values(s.gear).reduce((acc, g) => acc + g.lvl, 0);
+    }
+
+    /* =========================================================================
+       6. COMBAT ENGINE
+       ========================================================================= */
+    const combat = {
+      isBoss: false,
+      heroHp: 10,
+      monster: null,
+      monsterHp: 3,
+      heroTimer: 0,
+      monsterTimer: 0,
+      regenTimer: 0,
+      hitCount: 0,
+      burnTicks: 0,
+      burnTimer: 0,
+      burnDmg: 1,
+      frostShield: 0,
+      evaBuffTimer: 0,
+      evaBuffAmt: 0,
+      activeStone: null, // Element override for current battle
+      queuedStone: null  // Queued for next battle
+    };
+
+    function getActiveElement() {
+      return combat.activeStone || state.element;
+    }
+
+    function spawnMonster(isBoss = false) {
+      const st = getStageData(state.stage);
+      const stats = getHeroStats();
+      combat.isBoss = isBoss;
+      combat.monster = isBoss ? { ...st.boss } : { ...st.mob };
+      combat.monsterHp = combat.monster.hp;
+      combat.heroHp = stats.maxHp;
+      combat.heroTimer = 0;
+      combat.monsterTimer = 0;
+      combat.regenTimer = 0;
+      combat.hitCount = 0;
+      combat.burnTicks = 0;
+      combat.frostShield = 0;
+      combat.evaBuffTimer = 0;
+
+      // Apply queued elemental stone if any
+      if (combat.queuedStone) {
+        combat.activeStone = combat.queuedStone;
+        combat.queuedStone = null;
+      } else {
+        combat.activeStone = null;
+      }
+
+      renderArenaEntity();
+      updateBattleUI();
+      renderGearGrid(); // Refresh probabilities for boss 2x
+    }
+
+    function calcElementalDamage(rawBase, elem, stageData) {
+      const base = Math.max(1, rawBase);
+      if (stageData.weak === elem) {
+        return { dmg: Math.max(base + 1, Math.ceil(base * 1.5)), type: 'weak' };
+      }
+      if (stageData.resist === elem) {
+        return { dmg: Math.max(1, Math.floor(base * 0.5)), type: 'resist' };
+      }
+      return { dmg: base, type: 'normal' };
+    }
+
+    function rollGearTrigger(triggerType) {
+      GEAR_DEFS.forEach(def => {
+        if (def.trigger !== triggerType) return;
+        const gs = state.gear[def.id];
+        const wall = getNextBreakthroughWall(gs.breakthroughs);
+        if (gs.lvl >= wall && gs.gauge >= 10) return; // Waiting for breakthrough
+
+        const { finalProb } = calcGaugeProb(def, gs, combat.isBoss);
+        const pityLimit = Math.ceil((100 / finalProb) * 2.5);
+        const success = (gs.fails >= pityLimit) || (Math.random() * 100 < finalProb);
+
+        if (success) {
+          gs.fails = 0;
+          gs.gauge += def.gain;
+          let leveledUp = false;
+          if (gs.gauge >= 10) {
+            if (gs.lvl < wall) {
+              gs.gauge -= 10;
+              gs.lvl += 1;
+              leveledUp = true;
+              SFX.play('levelup');
+            } else {
+              gs.gauge = 10; // Cap at breakthrough wall
+            }
+          } else {
+            SFX.play('gauge');
+          }
+          flashGearCard(def.id, leveledUp, def.gain);
+          if (leveledUp) {
+            const newStats = getHeroStats();
+            if (def.id === 'bracer') combat.heroHp = Math.min(newStats.maxHp, combat.heroHp + 2);
+            checkQuests();
+          }
+        } else {
+          gs.fails += 1;
+        }
+      });
+      updateGearCardsOnly();
+      updateHeroStatStrip();
+    }
+
+    function heroAttack() {
+      const stats = getHeroStats();
+      const stageData = getStageData(state.stage);
+      const elem = getActiveElement();
+
+      // Lunge animation
+      const hEl = document.getElementById('hero-sprite');
+      hEl.classList.remove('anim-hero-lunge');
+      void hEl.offsetWidth;
+      hEl.classList.add('anim-hero-lunge');
+
+      // Base hit
+      const res = calcElementalDamage(stats.atk - combat.monster.def, elem, stageData);
+      applyMonsterDamage(res.dmg, res.type);
+      SFX.play('hit');
+
+      // Weapon gauge roll
+      rollGearTrigger('hit');
+
+      // Skill charge (every 4 hits)
+      combat.hitCount += 1;
+      if (combat.hitCount >= 4 && combat.monsterHp > 0) {
+        combat.hitCount = 0;
+        castElementalSkill(elem, stats, stageData);
+      }
+      updateBattleUI();
+    }
+
+    function castElementalSkill(elem, stats, stageData) {
+      SFX.play('skill');
+      rollGearTrigger('skill');
+
+      if (elem === 'fire') {
+        const res = calcElementalDamage(1 + stats.skillBonus, 'fire', stageData);
+        applyMonsterDamage(res.dmg, 'skill', `🔥잔불 -${res.dmg}`);
+        combat.burnTicks = 2;
+        combat.burnTimer = 1.0;
+        combat.burnDmg = 1 + Math.floor(stats.elemBonus / 2);
+      } else if (elem === 'ice') {
+        const res = calcElementalDamage(2 + stats.skillBonus, 'ice', stageData);
+        applyMonsterDamage(res.dmg, 'skill', `❄️서리 -${res.dmg}`);
+        combat.frostShield = 1 + Math.floor(stats.elemBonus / 2);
+        spawnFloat('hero', `🛡️보호 -${combat.frostShield}`, 'text-sky-300');
+      } else if (elem === 'lightning') {
+        const perHit = 1 + Math.floor(stats.skillBonus / 2);
+        const r1 = calcElementalDamage(perHit, 'lightning', stageData);
+        const r2 = calcElementalDamage(perHit, 'lightning', stageData);
+        applyMonsterDamage(r1.dmg, 'skill', `⚡연격 -${r1.dmg}`);
+        if (combat.monsterHp > 0) {
+          setTimeout(() => {
+            if (combat.monsterHp > 0) applyMonsterDamage(r2.dmg, 'skill', `⚡-${r2.dmg}`);
+          }, 120);
+        }
+        combat.evaBuffTimer = 2.0;
+        combat.evaBuffAmt = 5 + stats.elemBonus;
+        spawnFloat('hero', `💨회피 +${combat.evaBuffAmt}%`, 'text-yellow-300');
+      }
+    }
+
+    function applyMonsterDamage(dmg, type = 'normal', customLabel = null) {
+      combat.monsterHp = Math.max(0, combat.monsterHp - dmg);
+      const mEl = document.getElementById('monster-sprite');
+      mEl.classList.remove('anim-hit');
+      void mEl.offsetWidth;
+      mEl.classList.add('anim-hit');
+
+      let label = customLabel || `-${dmg}`;
+      let color = 'text-white';
+      if (type === 'weak') { label = customLabel || `약점 -${dmg}!`; color = 'text-amber-300 font-black'; }
+      else if (type === 'resist') { label = customLabel || `저항 -${dmg}`; color = 'text-slate-400'; }
+      else if (type === 'burn') { color = 'text-orange-400'; }
+      else if (type === 'skill') { color = 'text-cyan-300 font-extrabold'; }
+
+      spawnFloat('monster', label, color);
+
+      if (combat.monsterHp <= 0) {
+        onMonsterDefeated();
+      }
+    }
+
+    function monsterAttack() {
+      const stats = getHeroStats();
+      const totalEva = Math.min(75, stats.eva + (combat.evaBuffTimer > 0 ? combat.evaBuffAmt : 0));
+
+      const mEl = document.getElementById('monster-sprite');
+      mEl.classList.remove('anim-monster-lunge');
+      void mEl.offsetWidth;
+      mEl.classList.add('anim-monster-lunge');
+
+      // Evasion check
+      if (Math.random() * 100 < totalEva) {
+        spawnFloat('hero', '회피!', 'text-emerald-300 font-extrabold');
+        rollGearTrigger('evade');
+        updateBattleUI();
+        return;
+      }
+
+      // Hit taken -> Armor, Bracer, Belt roll!
+      let dmg = Math.max(1, combat.monster.atk - stats.def);
+      if (combat.frostShield > 0) {
+        dmg = Math.max(1, dmg - combat.frostShield);
+        combat.frostShield = 0;
+      }
+      combat.heroHp = Math.max(0, combat.heroHp - dmg);
+
+      const hEl = document.getElementById('hero-sprite');
+      hEl.classList.remove('anim-hit');
+      void hEl.offsetWidth;
+      hEl.classList.add('anim-hit');
+      spawnFloat('hero', `-${dmg}`, 'text-rose-400 font-bold');
+
+      rollGearTrigger('damaged');
+
+      if (combat.heroHp <= 0) {
+        onHeroDefeated();
+      }
+      updateBattleUI();
+    }
+
+    function onMonsterDefeated() {
+      const stageData = getStageData(state.stage);
+      if (combat.isBoss) {
+        // Boss Victory!
+        const essenceGain = 2 + state.stage;
+        state.essence += essenceGain;
+        let msg = `👑 ${combat.monster.name} 처치! 돌파정수 +${essenceGain}`;
+
+        if (!state.firstBossCleared && state.stage === 1) {
+          state.firstBossCleared = true;
+          state.stones.fire += 1;
+          state.stones.ice += 1;
+          state.stones.lightning += 1;
+          msg = '👑 첫 보스 처치! 초심자 속성석 주머니(각 1개) 획득!';
+        }
+
+        if (state.stage >= state.maxStage) {
+          state.maxStage = state.stage + 1;
+          state.stage = state.maxStage;
+        }
+        showToast(msg);
+        SFX.play('levelup');
+        checkQuests();
+        saveState();
+        updateHeader();
+        spawnMonster(false);
+      } else {
+        // Regular mob drop chance
+        if (Math.random() < 0.25) state.essence += 1;
+        if (stageData.dropStone && Math.random() < 0.14) {
+          state.stones[stageData.dropStone] += 1;
+          spawnFloat('monster', `+${ELEMENTS[stageData.dropStone].stoneName}`, 'text-amber-300 font-bold');
+        }
+        saveState();
+        updateHeader();
+        spawnMonster(false);
+      }
+    }
+
+    function onHeroDefeated() {
+      if (combat.isBoss) {
+        showToast('보스에게 패배했지만 장비가 단련되었습니다!');
+      }
+      spawnMonster(false);
+    }
+
+    /* Main Loop */
+    let lastTime = performance.now();
+    function gameLoop(now) {
+      const dt = Math.min(0.1, (now - lastTime) / 1000) * state.speed;
+      lastTime = now;
+
+      if (state.introDone && combat.monster && combat.monsterHp > 0 && combat.heroHp > 0) {
+        const stats = getHeroStats();
+
+        // Hero attack timer
+        combat.heroTimer += dt;
+        const heroInterval = 1 / stats.aspd;
+        if (combat.heroTimer >= heroInterval) {
+          combat.heroTimer -= heroInterval;
+          heroAttack();
+        }
+
+        // Monster attack timer
+        if (combat.monsterHp > 0) {
+          combat.monsterTimer += dt;
+          const mobInterval = 1 / combat.monster.aspd;
+          if (combat.monsterTimer >= mobInterval) {
+            combat.monsterTimer -= mobInterval;
+            monsterAttack();
+          }
+        }
+
+        // Burn DoT
+        if (combat.burnTicks > 0 && combat.monsterHp > 0) {
+          combat.burnTimer -= dt;
+          if (combat.burnTimer <= 0) {
+            combat.burnTicks -= 1;
+            combat.burnTimer = 1.0;
+            applyMonsterDamage(combat.burnDmg, 'burn', `🔥화상 -${combat.burnDmg}`);
+          }
+        }
+
+        // Evasion buff
+        if (combat.evaBuffTimer > 0) {
+          combat.evaBuffTimer = Math.max(0, combat.evaBuffTimer - dt);
+        }
+
+        // Belt Regen (every 4s)
+        if (stats.regen > 0 && combat.heroHp < stats.maxHp) {
+          combat.regenTimer += dt;
+          if (combat.regenTimer >= 4.0) {
+            combat.regenTimer -= 4.0;
+            const heal = Math.min(stats.maxHp - combat.heroHp, stats.regen);
+            combat.heroHp += heal;
+            spawnFloat('hero', `+${heal}`, 'text-green-400 font-bold');
+            updateBattleUI();
+          }
+        }
+      }
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    /* =========================================================================
+       7. UI RENDERING & INTERACTIONS
+       ========================================================================= */
+    function renderStageBackground(biome) {
+      const bgMap = {
+        meadow: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 220" preserveAspectRatio="none" class="w-full h-full">
+          <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0f2942"/><stop offset="100%" stop-color="#1e3a5f"/></linearGradient></defs>
+          <rect width="400" height="220" fill="url(#g1)"/>
+          <circle cx="330" cy="45" r="18" fill="#fef08a" opacity="0.22"/>
+          <path d="M0 155 Q100 125 220 150 T400 145 L400 220 L0 220 Z" fill="#14532d" opacity="0.7"/>
+          <rect y="162" width="400" height="58" fill="#166534" opacity="0.55"/>
+        </svg>`,
+        volcano: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 220" preserveAspectRatio="none" class="w-full h-full">
+          <defs><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2a0a0a"/><stop offset="100%" stop-color="#451a03"/></linearGradient></defs>
+          <rect width="400" height="220" fill="url(#g2)"/>
+          <polygon points="40,165 130,65 220,165" fill="#1c1917"/>
+          <polygon points="118,78 130,65 142,78" fill="#f97316"/>
+          <rect y="162" width="400" height="58" fill="#292524"/>
+          <rect x="40" y="178" width="90" height="4" rx="2" fill="#f97316" opacity="0.7"/>
+          <rect x="230" y="188" width="110" height="4" rx="2" fill="#ef4444" opacity="0.6"/>
+        </svg>`,
+        glacier: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 220" preserveAspectRatio="none" class="w-full h-full">
+          <defs><linearGradient id="g3" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#082f49"/><stop offset="100%" stop-color="#0c4a6e"/></linearGradient></defs>
+          <rect width="400" height="220" fill="url(#g3)"/>
+          <polygon points="20,165 95,70 170,165" fill="#38bdf8" opacity="0.22"/>
+          <polygon points="220,165 310,55 390,165" fill="#7dd3fc" opacity="0.2"/>
+          <rect y="162" width="400" height="58" fill="#0e7490" opacity="0.45"/>
+        </svg>`,
+        storm: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 220" preserveAspectRatio="none" class="w-full h-full">
+          <defs><linearGradient id="g4" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1e1b4b"/><stop offset="100%" stop-color="#3b0764"/></linearGradient></defs>
+          <rect width="400" height="220" fill="url(#g4)"/>
+          <polyline points="290,15 270,65 295,65 268,125" fill="none" stroke="#facc15" stroke-width="2" opacity="0.4"/>
+          <rect y="162" width="400" height="58" fill="#1e1b4b" opacity="0.85"/>
+        </svg>`
+      };
+      document.getElementById('arena-bg').innerHTML = bgMap[biome] || bgMap.meadow;
+    }
+
+    function renderArenaEntity() {
+      const stageData = getStageData(state.stage);
+      renderStageBackground(stageData.biome);
+      document.getElementById('hero-sprite').innerHTML = SVG_ASSETS.hero.svg;
+      document.getElementById('monster-sprite').innerHTML = SVG_ASSETS[combat.monster.sprite].svg;
+
+      // Hero subtle aura based on weapon tier
+      const wLvl = state.gear.weapon.lvl;
+      const aura = document.getElementById('hero-aura');
+      if (wLvl >= 100) aura.className = 'absolute inset-0 rounded-full bg-rose-500/25 blur-md pointer-events-none';
+      else if (wLvl >= 50) aura.className = 'absolute inset-0 rounded-full bg-amber-400/25 blur-md pointer-events-none';
+      else if (wLvl >= 25) aura.className = 'absolute inset-1 rounded-full bg-purple-500/20 blur-sm pointer-events-none';
+      else if (wLvl >= 10) aura.className = 'absolute inset-1 rounded-full bg-sky-400/20 blur-sm pointer-events-none';
+      else aura.className = 'absolute inset-1 rounded-full pointer-events-none';
+    }
+
+    function updateHeader() {
+      const st = getStageData(state.stage);
+      document.getElementById('ui-stage-title').textContent = `${st.id}. ${st.name}`;
+      document.getElementById('btn-stage-prev').disabled = state.stage <= 1;
+      document.getElementById('btn-stage-next').disabled = state.stage >= state.maxStage;
+
+      const badges = document.getElementById('ui-stage-elem-badges');
+      if (!st.resist && !st.weak) {
+        badges.innerHTML = `<span class="px-1.5 py-0.2 rounded bg-slate-800 text-slate-300">무속성 입문</span>`;
+      } else {
+        const r = ELEMENTS[st.resist];
+        const w = ELEMENTS[st.weak];
+        badges.innerHTML = `
+          <span class="px-1.5 rounded bg-rose-950/80 border border-rose-700/50 text-rose-300">${r.icon}${r.name} 저항</span>
+          <span class="px-1.5 rounded bg-emerald-950/80 border border-emerald-700/50 text-emerald-300">${w.icon}${w.name} 약점</span>
+        `;
+      }
+
+      document.getElementById('ui-essence').textContent = state.essence;
+      document.getElementById('ui-essence-tab2').textContent = state.essence;
+      document.getElementById('ui-stone-fire').textContent = state.stones.fire;
+      document.getElementById('ui-stone-ice').textContent = state.stones.ice;
+      document.getElementById('ui-stone-lightning').textContent = state.stones.lightning;
+      document.getElementById('btn-speed').textContent = `${state.speed}x`;
+    }
+
+    function updateBattleUI() {
+      const stats = getHeroStats();
+      const activeElem = ELEMENTS[getActiveElement()];
+
+      document.getElementById('ui-hero-elem-tag').textContent = `${activeElem.icon} ${activeElem.name}`;
+      document.getElementById('ui-hero-elem-tag').className = activeElem.color;
+      document.getElementById('ui-hero-hp-text').textContent = `${combat.heroHp}/${stats.maxHp}`;
+      document.getElementById('ui-hero-hp-bar').style.width = `${(combat.heroHp / stats.maxHp) * 100}%`;
+
+      if (combat.monster) {
+        document.getElementById('ui-monster-name').textContent = combat.monster.name;
+        document.getElementById('ui-monster-hp-text').textContent = `${combat.monsterHp}/${combat.monster.hp}`;
+        document.getElementById('ui-monster-hp-bar').style.width = `${(combat.monsterHp / combat.monster.hp) * 100}%`;
+        document.getElementById('ui-monster-stats').textContent = `ATK ${combat.monster.atk} · DEF ${combat.monster.def}`;
+      }
+
+      // Skill pips
+      const pips = document.querySelectorAll('.skill-pip');
+      pips.forEach((p, idx) => {
+        if (idx < combat.hitCount) {
+          p.className = 'skill-pip flex-1 h-1.5 rounded-sm bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.8)]';
+        } else {
+          p.className = 'skill-pip flex-1 h-1.5 rounded-sm bg-slate-800 border border-slate-700';
+        }
+      });
+
+      // Boss banner & button
+      const bossBanner = document.getElementById('boss-banner');
+      const btnBoss = document.getElementById('btn-boss');
+      if (combat.isBoss) {
+        bossBanner.classList.remove('hidden');
+        btnBoss.textContent = '🏳️ 보스 포기';
+        btnBoss.classList.remove('anim-boss-ready');
+      } else {
+        bossBanner.classList.add('hidden');
+        btnBoss.textContent = '👑 보스 도전';
+        const stageData = getStageData(state.stage);
+        if (state.gear.weapon.lvl >= stageData.recLvl) btnBoss.classList.add('anim-boss-ready');
+        else btnBoss.classList.remove('anim-boss-ready');
+      }
+
+      // Active stone badge
+      const stoneBadge = document.getElementById('active-stone-badge');
+      const shownStone = combat.activeStone || combat.queuedStone;
+      if (shownStone) {
+        const el = ELEMENTS[shownStone];
+        stoneBadge.classList.remove('hidden');
+        stoneBadge.className = `absolute top-1.5 right-2 z-20 px-2 py-0.5 rounded-full bg-slate-900/90 border ${el.border} ${el.color} text-[10px] font-bold flex items-center gap-1`;
+        stoneBadge.textContent = combat.activeStone ? `${el.icon} ${el.stoneName} 적용 중` : `${el.icon} 다음 전투 예약`;
+      } else {
+        stoneBadge.classList.add('hidden');
+      }
+    }
+
+    function updateHeroStatStrip() {
+      const s = getHeroStats();
+      document.getElementById('stat-atk').textContent = s.atk;
+      document.getElementById('stat-def').textContent = s.def;
+      document.getElementById('stat-eva').textContent = `${s.eva}%`;
+      document.getElementById('stat-aspd').textContent = s.aspd.toFixed(2);
+      document.getElementById('stat-regen').textContent = s.regen;
+      document.getElementById('ui-total-lvl').textContent = `총 +${getTotalGearLvl()}`;
+    }
+
+    function renderGearGrid() {
+      const grid = document.getElementById('gear-grid');
+      grid.innerHTML = '';
+      GEAR_DEFS.forEach(def => {
+        const gs = state.gear[def.id];
+        const card = document.createElement('div');
+        card.id = `gear-card-${def.id}`;
+        card.className = `relative bg-[#151e30] border rounded-xl p-2 cursor-pointer transition-all hover:bg-[#1a253b] ${getGearTierClass(gs.lvl)}`;
+        card.onclick = () => openGearModal(def.id);
+        card.innerHTML = buildGearCardInner(def, gs);
+        grid.appendChild(card);
+      });
+    }
+
+    function buildGearCardInner(def, gs) {
+      const { finalProb } = calcGaugeProb(def, gs, combat.isBoss);
+      const atWall = isAtBreakthroughWall(gs);
+      const cost = getBreakthroughCost(gs.breakthroughs);
+      const canBreak = atWall && state.essence >= cost;
+
+      let segsHtml = '';
+      for (let i = 0; i < 10; i++) {
+        const filled = i < gs.gauge;
+        const isTension = i >= 8;
+        let cls = 'h-1.5 flex-1 rounded-[2px] ';
+        if (filled) {
+          cls += isTension ? 'bg-orange-400 anim-tension' : 'bg-amber-400';
+        } else {
+          cls += isTension ? 'bg-orange-950/80 border border-orange-500/40' : 'bg-slate-800';
+        }
+        segsHtml += `<div class="${cls}"></div>`;
+      }
+
+      return `
+        <div class="flex items-center gap-2">
+          <div class="w-9 h-9 rounded-lg bg-slate-900/90 border border-slate-700/80 p-1 shrink-0">${SVG_ASSETS[def.id].svg}</div>
+          <div class="min-w-0 flex-1">
+            <div class="text-[11px] font-bold text-slate-100 truncate">${getGearDisplayName(def, gs.lvl)}</div>
+            <div class="flex items-center justify-between text-[10px] mt-0.5">
+              <span class="text-slate-400 truncate">${def.statDesc(gs.lvl)}</span>
+              <span class="font-bold ${combat.isBoss ? 'text-orange-300' : 'text-cyan-300'} ml-1">${finalProb.toFixed(finalProb < 10 ? 1 : 0)}%</span>
+            </div>
+          </div>
+        </div>
+        <div class="mt-2 flex items-center gap-0.5">${segsHtml}</div>
+        ${atWall ? `
+          <button onclick="event.stopPropagation(); performBreakthrough('${def.id}')" class="mt-1.5 w-full py-1 rounded-lg text-[10px] font-extrabold ${canBreak ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 animate-pulse' : 'bg-slate-800 text-slate-400'}">
+            ✦ 경계 돌파! (정수 ${cost})
+          </button>
+        ` : ''}
+      `;
+    }
+
+    function updateGearCardsOnly() {
+      GEAR_DEFS.forEach(def => {
+        const card = document.getElementById(`gear-card-${def.id}`);
+        if (!card) return;
+        const gs = state.gear[def.id];
+        card.className = card.className.replace(/tier-\d/g, getGearTierClass(gs.lvl));
+        card.innerHTML = buildGearCardInner(def, gs);
+      });
+    }
+
+    function flashGearCard(gearId, leveledUp, gain) {
+      const card = document.getElementById(`gear-card-${gearId}`);
+      if (!card) return;
+      const cls = leveledUp ? 'anim-level-burst' : 'anim-card-flash';
+      card.classList.remove('anim-card-flash', 'anim-level-burst');
+      void card.offsetWidth;
+      card.classList.add(cls);
+
+      // Mini float on card
+      const pop = document.createElement('div');
+      pop.className = `anim-float absolute top-1 right-2 text-[10px] font-black z-20 ${leveledUp ? 'text-yellow-300' : 'text-amber-200'}`;
+      pop.textContent = leveledUp ? 'LEVEL +1!' : `+${gain}칸`;
+      card.appendChild(pop);
+      setTimeout(() => pop.remove(), 800);
+    }
+
+    function performBreakthrough(gearId) {
+      const gs = state.gear[gearId];
+      const cost = getBreakthroughCost(gs.breakthroughs);
+      if (!isAtBreakthroughWall(gs)) return;
+      if (state.essence < cost) {
+        showToast(`돌파정수가 부족합니다! (필요: ${cost})`);
+        return;
+      }
+      state.essence -= cost;
+      gs.breakthroughs += 1;
+      gs.gauge = 0;
+      gs.lvl += 1;
+      SFX.play('levelup');
+      showToast(`✦ 경계 돌파 성공! ${getGearDisplayName(GEAR_DEFS.find(d => d.id === gearId), gs.lvl)}`);
+      checkQuests();
+      saveState();
+      updateHeader();
+      updateHeroStatStrip();
+      renderArenaEntity();
+      renderGearGrid();
+      renderTab2();
+    }
+
+    function spawnFloat(side, text, colorClass) {
+      const container = document.getElementById(side === 'hero' ? 'hero-floats' : 'monster-floats');
+      if (!container) return;
+      const el = document.createElement('div');
+      el.className = `anim-float absolute left-1/2 text-xs whitespace-nowrap drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)] ${colorClass}`;
+      el.style.marginLeft = `${(Math.random() * 24 - 12).toFixed(0)}px`;
+      el.textContent = text;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 850);
+    }
+
+    /* Auto-Claim Quest System */
+    function checkQuests() {
+      const bar = document.getElementById('ui-quest-bar');
+      if (state.questIdx >= QUESTS.length) {
+        document.getElementById('ui-quest-text').textContent = '모든 입문 목표 달성! 무한 진화를 즐겨보세요.';
+        document.getElementById('ui-quest-progress').textContent = '∞';
+        return;
+      }
+      const q = QUESTS[state.questIdx];
+      const val = q.getVal(state);
+      if (val >= q.target) {
+        if (q.reward.essence) state.essence += q.reward.essence;
+        state.questIdx += 1;
+        bar.classList.remove('anim-quest-gold');
+        void bar.offsetWidth;
+        bar.classList.add('anim-quest-gold');
+        showToast(`🎯 목표 자동 완료! ${q.rewardText}`);
+        SFX.play('levelup');
+        updateHeader();
+        checkQuests();
+        return;
+      }
+      document.getElementById('ui-quest-text').textContent = q.text;
+      document.getElementById('ui-quest-progress').textContent = `${val}/${q.target}`;
+    }
+
+    /* Gear Detail Modal */
+    function openGearModal(gearId) {
+      const def = GEAR_DEFS.find(d => d.id === gearId);
+      const gs = state.gear[gearId];
+      const prob = calcGaugeProb(def, gs, combat.isBoss);
+      const wall = getNextBreakthroughWall(gs.breakthroughs);
+
+      document.getElementById('modal-gear-icon').innerHTML = SVG_ASSETS[def.id].svg;
+      document.getElementById('modal-gear-name').textContent = getGearDisplayName(def, gs.lvl);
+      document.getElementById('modal-gear-trigger').textContent = `성장 조건: ${def.triggerLabel} (성공 시 +${def.gain}칸)`;
+
+      document.getElementById('modal-gear-body').innerHTML = `
+        <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1">
+          <div class="flex justify-between"><span class="text-slate-400">현재 효과</span><b class="text-amber-300">${def.statDesc(gs.lvl)}</b></div>
+          <div class="flex justify-between"><span class="text-slate-400">현재 게이지</span><b>${gs.gauge} / 10 칸</b></div>
+          <div class="flex justify-between"><span class="text-slate-400">다음 경계 돌파</span><b class="text-cyan-300">+${wall} 달성 시</b></div>
+        </div>
+        <div class="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1 text-[11px]">
+          <div class="font-bold text-slate-300 mb-1">실시간 게이지 상승 확률 분석</div>
+          <div class="flex justify-between"><span class="text-slate-400">단계 기본 확률</span><span>${prob.base.toFixed(1)}%</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">부위 빈도 보정</span><span>×${prob.slotMult.toFixed(1)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">구간 배율 (8~9칸 텐션)</span><span>×${prob.segMult.toFixed(1)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">스테이지 강도 보정</span><span>×${prob.stageMult.toFixed(1)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">보스전 보너스</span><span>×${prob.bossMult.toFixed(1)}</span></div>
+          <div class="flex justify-between pt-1 border-t border-slate-800 font-extrabold text-cyan-300">
+            <span>최종 상승 확률</span><span>${prob.finalProb.toFixed(1)}%</span>
+          </div>
+        </div>
+      `;
+
+      const footer = document.getElementById('modal-gear-footer');
+      if (isAtBreakthroughWall(gs)) {
+        const cost = getBreakthroughCost(gs.breakthroughs);
+        footer.innerHTML = `<button onclick="performBreakthrough('${def.id}'); document.getElementById('gear-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-extrabold text-xs">✦ 경계 돌파 (정수 ${cost})</button>`;
+      } else {
+        footer.innerHTML = `<button onclick="document.getElementById('gear-modal').classList.add('hidden')" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs">닫기</button>`;
+      }
+
+      document.getElementById('gear-modal').classList.remove('hidden');
+    }
+
+    /* Tab 2: Element, Alchemy, Breakthrough */
+    function renderTab2() {
+      const sel = document.getElementById('elem-selector');
+      sel.innerHTML = '';
+      Object.values(ELEMENTS).forEach(el => {
+        const active = state.element === el.id;
+        const btn = document.createElement('button');
+        btn.className = `p-2.5 rounded-xl border text-center transition-all ${active ? `${el.bg} ${el.border} ring-1 ring-white/20` : 'bg-slate-900/70 border-slate-800 opacity-75 hover:opacity-100'}`;
+        btn.innerHTML = `
+          <div class="text-xl">${el.icon}</div>
+          <div class="text-xs font-extrabold ${el.color} mt-0.5">${el.name}</div>
+          <div class="text-[10px] text-slate-400">${el.skillName}</div>
+        `;
+        btn.onclick = () => {
+          state.element = el.id;
+          saveState();
+          renderTab2();
+          updateBattleUI();
+          showToast(`주력 속성이 [${el.name}]으로 변경되었습니다.`);
+        };
+        sel.appendChild(btn);
+      });
+
+      const cur = ELEMENTS[state.element];
+      document.getElementById('elem-skill-desc').innerHTML = `
+        <div class="font-bold ${cur.color} mb-0.5">${cur.icon} ${cur.skillName}</div>
+        <div>${cur.desc}</div>
+      `;
+
+      // Alchemy buttons
+      const alc = document.getElementById('alchemy-buttons');
+      alc.innerHTML = '';
+      Object.values(ELEMENTS).forEach(el => {
+        const totalOther = Object.entries(state.stones).reduce((sum, [k, v]) => k !== el.id ? sum + v : sum, 0);
+        const btn = document.createElement('button');
+        btn.className = `p-2 rounded-xl border text-center flex flex-col items-center gap-1 ${totalOther >= 2 ? 'bg-slate-900 border-slate-700 hover:border-amber-400' : 'bg-slate-900/40 border-slate-800 opacity-40'}`;
+        btn.innerHTML = `
+          <div class="w-7 h-7">${SVG_ASSETS[el.stoneKey].svg}</div>
+          <div class="text-[11px] font-bold ${el.color}">${el.stoneName}</div>
+          <div class="text-[9px] text-slate-400">보유 ${state.stones[el.id]}개</div>
+        `;
+        btn.onclick = () => {
+          if (totalOther < 2) {
+            showToast('다른 속성석이 최소 2개 필요합니다.');
+            return;
+          }
+          let need = 2;
+          for (const k of ['fire', 'ice', 'lightning']) {
+            if (k === el.id) continue;
+            const take = Math.min(state.stones[k], need);
+            state.stones[k] -= take;
+            need -= take;
+            if (need === 0) break;
+          }
+          state.stones[el.id] += 1;
+          SFX.play('levelup');
+          showToast(`✨ ${el.stoneName} 1개 연성 완료!`);
+          saveState();
+          updateHeader();
+          renderTab2();
+        };
+        alc.appendChild(btn);
+      });
+
+      // Breakthrough list
+      const btList = document.getElementById('breakthrough-list');
+      btList.innerHTML = '';
+      GEAR_DEFS.forEach(def => {
+        const gs = state.gear[def.id];
+        const wall = getNextBreakthroughWall(gs.breakthroughs);
+        const atWall = isAtBreakthroughWall(gs);
+        const cost = getBreakthroughCost(gs.breakthroughs);
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between p-2 rounded-xl bg-slate-900/70 border border-slate-800 text-xs';
+        row.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <div class="w-6 h-6 shrink-0">${SVG_ASSETS[def.id].svg}</div>
+            <div class="truncate">
+              <div class="font-bold text-slate-200 truncate">${getGearDisplayName(def, gs.lvl)}</div>
+              <div class="text-[10px] text-slate-400">다음 돌파: +${wall}</div>
+            </div>
+          </div>
+          ${atWall
+            ? `<button onclick="performBreakthrough('${def.id}')" class="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-extrabold text-[11px] shrink-0">돌파 (${cost})</button>`
+            : `<span class="text-[10px] text-slate-500 shrink-0">${gs.lvl}/${wall}</span>`
+          }
+        `;
+        btList.appendChild(row);
+      });
+    }
+
+    /* Tab 3: Free Assets Gallery & Export (SVG & PNG) */
+    function renderAssetGallery() {
+      const gal = document.getElementById('asset-gallery');
+      gal.innerHTML = '';
+      Object.entries(SVG_ASSETS).forEach(([key, item]) => {
+        const card = document.createElement('div');
+        card.className = 'bg-slate-900/80 border border-slate-800 rounded-xl p-2.5 flex flex-col items-center gap-2';
+        card.innerHTML = `
+          <div class="w-14 h-14 bg-slate-950 rounded-lg border border-slate-800 p-1.5 flex items-center justify-center">${item.svg}</div>
+          <div class="text-center">
+            <div class="text-[11px] font-bold text-slate-200">${item.name}</div>
+            <div class="text-[9px] text-slate-400">${item.category} · CC0</div>
+          </div>
+          <div class="grid grid-cols-2 gap-1 w-full">
+            <button onclick="downloadAssetSVG('${key}')" class="py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-cyan-300">SVG</button>
+            <button onclick="downloadAssetPNG('${key}')" class="py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-emerald-300">PNG</button>
+          </div>
+        `;
+        gal.appendChild(card);
+      });
+    }
+
+    function downloadAssetSVG(key) {
+      const item = SVG_ASSETS[key];
+      const blob = new Blob([item.svg], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `onegear_${key}.svg`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`${item.name} SVG 저장 완료!`);
+    }
+
+    function downloadAssetPNG(key) {
+      const item = SVG_ASSETS[key];
+      const img = new Image();
+      const svgBlob = new Blob([item.svg], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(svgBlob);
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, 0, 0, 256, 256);
+        URL.revokeObjectURL(url);
+        const a = document.createElement('a');
+        a.href = canvas.toDataURL('image/png');
+        a.download = `onegear_${key}_256px.png`;
+        a.click();
+        showToast(`${item.name} PNG(256px) 저장 완료!`);
+      };
+      img.src = url;
+    }
+
+    /* 3-Cut Meta Intro */
+    let introStep = 0;
+    function showIntro() {
+      introStep = 0;
+      document.getElementById('intro-overlay').classList.remove('hidden');
+      renderIntroStep();
+    }
+
+    function renderIntroStep() {
+      const content = document.getElementById('intro-content');
+      const footer = document.getElementById('intro-footer');
+
+      if (introStep === 0) {
+        content.innerHTML = `
+          <div class="w-20 h-20 rounded-2xl bg-slate-900 border border-slate-800 p-3">${SVG_ASSETS.weapon.svg}</div>
+          <div class="text-xs font-bold text-amber-400 tracking-widest">[쿠궁...]</div>
+          <p class="text-base font-bold text-slate-100 leading-relaxed">
+            매일 100연차 장비 뽑기와<br/>끝없는 장비 교체에 지쳐버린 어느 날...
+          </p>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            "처음 잡은 무기 하나로 끝까지 가는 게임 없나?"<br/>
+            그렇게 중얼거린 순간, 눈앞이 하얗게 변했다.
+          </p>
+        `;
+        footer.innerHTML = `<button onclick="introStep=1; renderIntroStep()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm">다음으로</button>`;
+      } else if (introStep === 1) {
+        content.innerHTML = `
+          <div class="w-20 h-20 rounded-2xl bg-slate-900 border border-slate-800 p-2">${SVG_ASSETS.hero.svg}</div>
+          <div class="text-base font-extrabold text-slate-100">"여긴...?"</div>
+          <div class="p-4 rounded-2xl bg-slate-900/90 border border-cyan-500/40 text-xs text-cyan-200 leading-relaxed">
+            [시스템 알림]<br/>
+            이 세계엔 상점도, 뽑기도, 레벨업도 없습니다.<br/>
+            지금 걸친 <b>초보자 장비 8부위</b>가 당신의 전부입니다.<br/>
+            때리고, 맞고, 피할 때마다 장비가 스스로 진화합니다.
+          </div>
+        `;
+        footer.innerHTML = `<button onclick="introStep=2; renderIntroStep()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm">시작 속성 고르기</button>`;
+      } else {
+        content.innerHTML = `
+          <div class="text-base font-extrabold text-slate-100">당신의 시작 속성을 선택하세요</div>
+          <p class="text-[11px] text-slate-400">세 속성의 총성능은 완전히 같습니다. 오직 전투 리듬과 취향 차이만 있습니다.</p>
+          <div class="w-full space-y-2 text-left">
+            ${Object.values(ELEMENTS).map(el => `
+              <button onclick="selectIntroElement('${el.id}')" class="w-full p-3 rounded-xl bg-slate-900 hover:bg-slate-800 border ${el.border} flex items-center gap-3 active:scale-[0.98] transition-all">
+                <div class="text-2xl">${el.icon}</div>
+                <div class="flex-1">
+                  <div class="text-sm font-extrabold ${el.color}">${el.name} · ${el.skillName}</div>
+                  <div class="text-[11px] text-slate-400 leading-snug mt-0.5">${el.desc}</div>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+        `;
+        footer.innerHTML = ``;
+      }
+    }
+
+    function selectIntroElement(elemId) {
+      state.element = elemId;
+      state.introDone = true;
+      saveState();
+      document.getElementById('intro-overlay').classList.add('hidden');
+      updateBattleUI();
+      renderTab2();
+      showToast(`⚔️ ${ELEMENTS[elemId].name} 속성으로 모험을 시작합니다!`);
+    }
+
+    /* Toast */
+    let toastTimer = null;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.add('opacity-0'), 2200);
+    }
+
+    /* =========================================================================
+       8. EVENT LISTENERS & BOOTSTRAP
+       ========================================================================= */
+    function bindEvents() {
+      // Tabs
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.onclick = () => {
+          const target = btn.dataset.tab;
+          ['battle', 'elem', 'assets'].forEach(t => {
+            document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== target);
+          });
+          document.querySelectorAll('.nav-btn').forEach(b => {
+            const active = b.dataset.tab === target;
+            b.className = `nav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] ${active ? 'text-amber-300 bg-slate-800/50 font-bold' : 'text-slate-400 font-semibold'}`;
+          });
+          if (target === 'elem') renderTab2();
+        };
+      });
+
+      // Stage nav
+      document.getElementById('btn-stage-prev').onclick = () => {
+        if (state.stage > 1) {
+          state.stage -= 1;
+          saveState();
+          updateHeader();
+          spawnMonster(false);
+        }
+      };
+      document.getElementById('btn-stage-next').onclick = () => {
+        if (state.stage < state.maxStage) {
+          state.stage += 1;
+          saveState();
+          updateHeader();
+          spawnMonster(false);
+        }
+      };
+
+      // Speed toggle
+      document.getElementById('btn-speed').onclick = () => {
+        state.speed = state.speed === 1 ? 2 : 1;
+        saveState();
+        updateHeader();
+      };
+
+      // SFX toggle
+      const toggleSfx = () => {
+        SFX.enabled = !SFX.enabled;
+        document.getElementById('btn-sfx').textContent = SFX.enabled ? '🔊' : '🔇';
+        document.getElementById('btn-sfx-setting').textContent = SFX.enabled ? '켜짐' : '꺼짐';
+        if (SFX.enabled) SFX.play('gauge');
+      };
+      document.getElementById('btn-sfx').onclick = toggleSfx;
+      document.getElementById('btn-sfx-setting').onclick = toggleSfx;
+
+      // Boss button
+      document.getElementById('btn-boss').onclick = () => {
+        if (combat.isBoss) {
+          spawnMonster(false);
+        } else {
+          spawnMonster(true);
+        }
+      };
+
+      // Quick Elemental Stone use
+      document.querySelectorAll('.btn-stone').forEach(btn => {
+        btn.onclick = () => {
+          const elem = btn.dataset.stone;
+          if (state.stones[elem] <= 0) {
+            showToast(`${ELEMENTS[elem].stoneName}이 없습니다. [속성·돌파]에서 연성해보세요!`);
+            return;
+          }
+          if (combat.activeStone === elem) {
+            showToast(`이미 ${ELEMENTS[elem].stoneName}이 적용 중입니다.`);
+            return;
+          }
+          state.stones[elem] -= 1;
+          combat.activeStone = elem;
+          SFX.play('skill');
+          showToast(`${ELEMENTS[elem].icon} ${ELEMENTS[elem].stoneName} 발동! 이번 전투 속성이 전환됩니다.`);
+          saveState();
+          updateHeader();
+          updateBattleUI();
+        };
+      });
+
+      // Tap monster for tiny manual nudge
+      document.getElementById('monster-tap-zone').onclick = () => {
+        if (!combat.monster || combat.monsterHp <= 0) return;
+        combat.heroTimer += 0.18;
+        spawnFloat('monster', '✦', 'text-amber-200');
+      };
+
+      // Modals & Intro
+      document.getElementById('btn-close-modal').onclick = () => document.getElementById('gear-modal').classList.add('hidden');
+      document.getElementById('btn-intro-skip').onclick = () => {
+        state.introDone = true;
+        saveState();
+        document.getElementById('intro-overlay').classList.add('hidden');
+      };
+      document.getElementById('btn-replay-intro').onclick = showIntro;
+
+      // Reset Save
+      document.getElementById('btn-reset-save').onclick = () => document.getElementById('reset-modal').classList.remove('hidden');
+      document.getElementById('btn-reset-cancel').onclick = () => document.getElementById('reset-modal').classList.add('hidden');
+      document.getElementById('btn-reset-confirm').onclick = () => {
+        localStorage.removeItem(SAVE_KEY);
+        state = createDefaultState();
+        document.getElementById('reset-modal').classList.add('hidden');
+        updateHeader();
+        updateHeroStatStrip();
+        renderGearGrid();
+        checkQuests();
+        spawnMonster(false);
+        showIntro();
+      };
+    }
+
+    window.onload = function () {
+      loadState();
+      // Inject mini stone icons
+      document.querySelector('.stone-icon-fire').innerHTML = SVG_ASSETS.fire_stone.svg;
+      document.querySelector('.stone-icon-ice').innerHTML = SVG_ASSETS.ice_stone.svg;
+      document.querySelector('.stone-icon-lightning').innerHTML = SVG_ASSETS.lightning_stone.svg;
+
+      bindEvents();
+      updateHeader();
+      updateHeroStatStrip();
+      renderGearGrid();
+      renderAssetGallery();
+      checkQuests();
+      spawnMonster(false);
+
+      if (!state.introDone) {
+        showIntro();
+      }
+
+      lastTime = performance.now();
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+</body>
+</html>
+```
